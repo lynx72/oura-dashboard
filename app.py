@@ -239,14 +239,13 @@ def get_anthropic_client():
 
 
 def call_claude(section_key: str, section_name: str, data_obj) -> str:
-    # Try cached analysis first
-    cached = load_ai_cache()
-    if section_key in cached:
-        return cached[section_key]
-
+    # Use live API if available, fall back to cache
     client = get_anthropic_client()
     if not client:
-        return "AI analysis unavailable — set ANTHROPIC_API_KEY env var to enable live analysis."
+        cached = load_ai_cache()
+        if section_key in cached:
+            return cached[section_key]
+        return "AI analysis unavailable — set ANTHROPIC_API_KEY env var or anthropic.cfg to enable live analysis."
     try:
         trimmed = data_obj[-14:] if isinstance(data_obj, list) else data_obj
         payload = json.dumps(trimmed, default=str)
