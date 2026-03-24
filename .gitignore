@@ -1,6 +1,8 @@
 # Secrets
 oura.cfg
 openai.cfg
+anthropic.cfg
+ai_cache.json
 .env
 
 # Python
