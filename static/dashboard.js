@@ -350,29 +350,6 @@ function renderHRV(data) {
   </div>`;
 }
 
-function renderTemp(data) {
-  const rec = data.temp.slice(-14);
-  const avgDev = rec.length ? +(rec.reduce((a, r) => a + (r.dev || 0), 0) / rec.length).toFixed(2) : 0;
-  const avgDevStr = avgDev > 0 ? `+${avgDev}` : `${avgDev}`;
-  let pills = "";
-  rec.forEach(r => {
-    const abs = Math.abs(r.dev || 0);
-    const bg = abs > 0.5 ? "rgba(239,68,68,0.2)" : abs > 0.3 ? "rgba(234,179,8,0.15)" : "rgba(34,197,94,0.1)";
-    const c = abs > 0.5 ? COLORS.red : abs > 0.3 ? COLORS.yellow : COLORS.green;
-    const devStr = r.dev > 0 ? `+${r.dev}` : `${r.dev}`;
-    pills += `<div class="pill" style="background:${bg};color:${c}"><div class="pill-label">${esc(r.day)} ${(r.date || "").slice(8)}</div>${esc(devStr)}</div>`;
-  });
-  return `<div class="card" data-section="temp">
-    ${sectionHeader("\uD83C\uDF21", "BODY TEMPERATURE", "Deviation from baseline (\u00B0C)")}
-    <div class="stat-row" style="align-items:flex-end;justify-content:center">
-      ${statBox("Avg Dev", avgDevStr, "\u00B0C", Math.abs(avgDev) > 0.3 ? COLORS.red : COLORS.green)}
-      <div><div class="chart-label">DEVIATION TREND</div>${sparklineSVG(rec.map(r => r.dev), { width: 320, color: COLORS.orange })}</div>
-    </div>
-    <div class="pill-row">${pills}</div>
-    ${aiBlock("temp")}
-  </div>`;
-}
-
 function renderStress(data) {
   const rec = data.stress.slice(-14);
   const avgS = avg(rec, "stress_high"), avgR = avg(rec, "recovery_high");

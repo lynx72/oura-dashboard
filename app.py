@@ -68,9 +68,6 @@ def fetch_all_oura_data(days: int = 30) -> dict:
     raw_hr = oura_fetch(token, "heartrate", p)
     raw_stress = oura_fetch(token, "daily_stress", p)
     raw_resilience = oura_fetch(token, "daily_resilience", p)
-    raw_temp = oura_fetch(token, "daily_body_temperature", p)
-    if not raw_temp:
-        raw_temp = oura_fetch(token, "daily_temperature", p)
     raw_sleep_periods = oura_fetch(token, "sleep", p)
 
     # Parse sleep — merge daily_sleep scores with sleep period durations
@@ -169,13 +166,6 @@ def fetch_all_oura_data(days: int = 30) -> dict:
         hrv.append({"date": day, "avg": entry["avg"], "max": entry["max"], "rmssd": 0})
         heartrate.append({"date": day, "resting": resting, "avg": avg_hr, "max": 0})
 
-    # Parse body temp — only include real data, no padding with fake zeroes
-    temp = []
-    for t in raw_temp:
-        dev = t.get("temperature_deviation", t.get("deviation", 0))
-        if dev is not None:
-            temp.append({"date": t.get("day", ""), "dev": round(dev, 2)})
-
     # Parse stress
     stress = []
     for s in raw_stress:
@@ -200,7 +190,7 @@ def fetch_all_oura_data(days: int = 30) -> dict:
     return {
         "_meta": {"exported": date.today().isoformat(), "days": days, "start": start, "end": end},
         "sleep": sleep, "readiness": readiness, "activity": activity,
-        "hrv": hrv, "heartrate": heartrate, "temp": temp,
+        "hrv": hrv, "heartrate": heartrate,
         "stress": stress, "resilience": resilience,
     }
 
@@ -374,7 +364,7 @@ CHAT_SYSTEM = (
     "No wellness fluff. Reference specific numbers from the data provided. "
     "You have access to the user's Oura Ring biometric data which is included below. "
     "Answer questions about their sleep, readiness, activity, HRV, heart rate, "
-    "temperature, stress, and resilience patterns. Be concise but thorough."
+    "stress, and resilience patterns. Be concise but thorough."
 )
 
 
