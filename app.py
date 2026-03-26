@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import requests
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -21,6 +21,36 @@ app = FastAPI(title="Oura Dashboard")
 
 # Simple in-memory cache so AI endpoints don't re-fetch Oura data 8 times
 _cache: dict = {"data": None, "ts": 0}
+
+# ── Rate limiting & monitoring ────────────────────────────────────────────────
+_rate_limit: dict = {}  # IP -> list of timestamps
+_stats: dict = {"chat_requests": 0, "chat_blocked": 0, "total_requests": 0, "started": time.time()}
+
+RATE_LIMIT_WINDOW = 60      # seconds
+RATE_LIMIT_MAX_CHAT = 10    # max chat requests per IP per window
+DAILY_CHAT_BUDGET = 200     # max total chat requests per day across all IPs
+_daily_chat: dict = {"count": 0, "day": date.today().isoformat()}
+
+
+def check_rate_limit(ip: str) -> bool:
+    """Returns True if request is allowed, False if rate-limited."""
+    now = time.time()
+    # Per-IP rate limit
+    if ip not in _rate_limit:
+        _rate_limit[ip] = []
+    _rate_limit[ip] = [t for t in _rate_limit[ip] if now - t < RATE_LIMIT_WINDOW]
+    if len(_rate_limit[ip]) >= RATE_LIMIT_MAX_CHAT:
+        return False
+    # Daily budget
+    today = date.today().isoformat()
+    if _daily_chat["day"] != today:
+        _daily_chat["count"] = 0
+        _daily_chat["day"] = today
+    if _daily_chat["count"] >= DAILY_CHAT_BUDGET:
+        return False
+    _rate_limit[ip].append(now)
+    _daily_chat["count"] += 1
+    return True
 
 OURA_BASE = "https://api.ouraring.com/v2/usercollection"
 
@@ -422,8 +452,13 @@ def get_initial_analysis(section: str) -> str:
 
 
 @app.post("/api/chat")
-def chat(req: ChatRequest):
+def chat(req: ChatRequest, request: Request):
     """Multi-turn chat for a specific dashboard section."""
+    ip = request.client.host if request.client else "unknown"
+    _stats["chat_requests"] += 1
+    if not check_rate_limit(ip):
+        _stats["chat_blocked"] += 1
+        raise HTTPException(status_code=429, detail="Rate limit exceeded. Max 10 requests/minute or daily budget reached.")
     client = get_anthropic_client()
     if not client:
         raise HTTPException(status_code=503, detail="Anthropic API key not configured. Set ANTHROPIC_API_KEY env var.")
@@ -466,6 +501,27 @@ def chat(req: ChatRequest):
         return {"reply": text}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"AI error: {e}")
+
+
+# ── Monitoring ────────────────────────────────────────────────────────────────
+
+@app.get("/api/stats")
+def get_stats():
+    """Monitoring endpoint — chat usage, rate limiting, uptime."""
+    uptime_s = time.time() - _stats["started"]
+    unique_ips = len(_rate_limit)
+    today = date.today().isoformat()
+    daily_used = _daily_chat["count"] if _daily_chat["day"] == today else 0
+    return {
+        "uptime_hours": round(uptime_s / 3600, 1),
+        "chat_requests_total": _stats["chat_requests"],
+        "chat_requests_blocked": _stats["chat_blocked"],
+        "chat_today": daily_used,
+        "chat_daily_budget": DAILY_CHAT_BUDGET,
+        "chat_budget_remaining": DAILY_CHAT_BUDGET - daily_used,
+        "unique_ips_seen": unique_ips,
+        "active_ips": {ip: len(ts) for ip, ts in _rate_limit.items() if ts},
+    }
 
 
 # ── Serve frontend ────────────────────────────────────────────────────────────
