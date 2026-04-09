@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oura Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- Loading screen -->
+<div id="loading" class="loading-screen">
+  <div class="loading-content">
+    <h1 class="logo">&#9672; OURA DASHBOARD</h1>
+    <div class="loading-sub">Fetching biometric data from Oura API...</div>
+    <div class="spinner"></div>
+    <div id="loading-status" class="loading-status"></div>
+  </div>
+</div>
+
+<!-- Error screen -->
+<div id="error-screen" class="loading-screen" style="display:none">
+  <div class="loading-content">
+    <h1 class="logo">&#9672; OURA DASHBOARD</h1>
+    <div id="error-msg" class="error-box"></div>
+    <div class="loading-sub" style="margin-top:16px">
+      Put your Oura token in <code>oura.cfg</code> (one line, plain text) or set <code>OURA_TOKEN</code> env var, then refresh.
+    </div>
+  </div>
+</div>
+
+<!-- Dashboard -->
+<div id="dashboard" style="display:none">
+  <div class="header">
+    <h1 class="logo">&#9672; OURA DASHBOARD</h1>
+    <div class="header-sub">
+      <span id="header-date"></span> &middot; 30d &middot; live data
+      <a href="javascript:location.reload()" class="reload-link">&#10227; reload</a>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div id="sections"></div>
+
+  <div class="footer">Live Oura data &middot; AI by Claude Sonnet &middot; FastAPI backend</div>
+</div>
+
+<script src="/static/dashboard.js"></script>
+</body>
+</html>
